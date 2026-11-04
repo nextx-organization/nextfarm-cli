@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- `-p` and `ai pest` on a terminal now render the answer: headings, bold, lists and tables. Piped or redirected output stays the raw text.
+
 ## 0.3.3
 
 - Vietnamese help keeps technical terms in English (API key, session, scope, signature, secret, retry, exit code, permission mode, output format, sandbox), and argument placeholders are English everywhere (`/rename <name>`, `/attach <file>`, `/config [key value]`).
