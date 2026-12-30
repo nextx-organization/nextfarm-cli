@@ -10,7 +10,7 @@ setBrand("nextx");
 const { verifySignature, visibleEvents } = await import("../src/commands/webhooks.js");
 const { parseArgs } = await import("../src/commands/tools.js");
 const { select } = await import("../src/commands/api.js");
-const { riskOf, confirmWord, composeText, attachmentKind } = await import("../src/ai/client.js");
+const { riskOf, confirmWord, composeText, attachmentKind, modeForPlan } = await import("../src/ai/client.js");
 const { markdown, markdownStream } = await import("../src/repl/markdown.js");
 const { isOlder, apiPath } = await import("../src/core/http.js");
 const { decodeJwt, sessionFrom, findWorkspace } = await import("../src/auth/session.js");
@@ -161,11 +161,25 @@ test("markdown theo luồng: dấu đậm và bảng bị cắt giữa token v�
   assert.match(text, /│ 1\s+│\s+2 │/);
 });
 
-test("danh mục sự kiện chỉ giữ phân hệ của thương hiệu", skip, () => {
-  const list = [{ service: "CRM" }, { service: "GYM" }, { service: "gym" }, { service: "GOLF" }, { service: "IAM" }];
-  setBrand("nextx");
-  assert.deepEqual(visibleEvents(list).map((e) => e.service), ["CRM", "IAM"]);
-  setBrand("gymmaster");
-  assert.deepEqual(visibleEvents(list).map((e) => e.service), ["CRM", "GYM", "gym", "IAM"]);
-  setBrand("nextx");
+test("danh mục sự kiện ẩn phân hệ thương hiệu không bán", { skip: brand().hiddenModules.length === 0 }, () => {
+  const hidden = brand().hiddenModules[0]!;
+  const list = [{ service: "CRM" }, { service: hidden.toUpperCase() }, { service: hidden }];
+  assert.deepEqual(visibleEvents(list).map((e) => e.service), ["CRM"]);
+});
+
+test("workspace chưa có gói AI đi cửa hướng dẫn, có gói đi đường đầy đủ", () => {
+  assert.equal(modeForPlan(null), "guidance");
+  assert.equal(modeForPlan(undefined), "guidance");
+  assert.equal(modeForPlan("ai-lam"), undefined);
+});
+
+// `login --read-only` asks the server for a read-only session; the MCP connection then asks for read scopes only.
+test("login --read-only asks for read_only; MCP asks for :read scopes only", async () => {
+  const { loginScope } = await import("../src/auth/login.js");
+  const { wantedScopes } = await import("../src/auth/mcp-oauth.js");
+  assert.equal(loginScope(true), "openid profile email read_only");
+  assert.equal(loginScope(false), "openid profile email");
+  const offered = ["crm:read", "crm:write", "crm:config", "crm:export", "comm:read"];
+  assert.equal(wantedScopes(offered, true), "crm:read comm:read");
+  assert.equal(wantedScopes(offered, false).split(" ").includes("crm:write"), true);
 });

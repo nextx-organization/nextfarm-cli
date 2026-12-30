@@ -87,3 +87,29 @@ test("kiểm chữ ký X-Nextfarm-Signature (sha256=HMAC(ts.body))", async () =>
   assert.equal(verifySignature(secret, body + " ", { "X-Nextfarm-Signature": sig, "X-Nextfarm-Timestamp": ts }).ok, false);
   setBrand("nextx");
 });
+
+test("bản nextfarm: có lệnh app đủ lệnh con", async () => {
+  setBrand("nextfarm");
+  if (brand().platform !== "nextfarm") return;
+  const { buildProgram } = await import("../src/program.js");
+  const app = buildProgram().commands.find((c) => c.name() === "app");
+  assert.ok(app, "thiếu lệnh app");
+  const subs = app!.commands.map((c) => c.name());
+  for (const n of ["init", "link", "validate", "deploy", "dev", "versions", "show", "logs", "check", "preview"]) assert.ok(subs.includes(n), `thiếu app ${n}`);
+  setBrand("nextx");
+});
+
+test("bản nextfarm: bản khai mẫu dùng chỗ cắm + phạm vi + JWKS của nông nghiệp", async () => {
+  setBrand("nextfarm");
+  if (brand().platform !== "nextfarm") return;
+  const { starterManifest, appPlatform, manifestFile } = await import("../src/commands/app.js");
+  const m = starterManifest("thu-tien-qr", "Thu tiền QR") as Record<string, any>;
+  assert.equal(manifestFile(), "nextfarm.app.json");
+  assert.match(m.$schema, /^https:\/\/developers\.nextfarm\.vn\/schema\/app\/v1\.json$/);
+  assert.equal(m.extensions[0].surface, "sales.contract.sidebar");
+  assert.ok(m.auth.scopes.every((s: string) => !s.startsWith("crm.")), "không phạm vi CRM");
+  assert.match(appPlatform().jwksUrl, /nextfarm\.vn\/api\/v1\/iam\/app-platform\/jwks$/);
+  assert.equal(appPlatform().link, ".nextfarm-app");
+  assert.doesNotMatch(JSON.stringify(m), /nextx|crm\./i);
+  setBrand("nextx");
+});
